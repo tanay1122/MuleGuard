@@ -1,90 +1,162 @@
 """
-Risk engine - combines ML + Rules + Graph into explainable risk score.
-Phase 2: ML 40% + Rules 30% + Graph 30% (initial demo weights, not statistically validated).
-Graph score reflects fan-in/out, chains, cycles, centrality. See graph_analysis.py.
+MuleGuard composite risk scoring.
+
+Combines:
+    - Isolation Forest anomaly score
+    - Behavioral rule score
+    - Transaction graph score
+
+Final score is a composite risk score from 0-100.
+It is NOT a probability of fraud.
 """
+
 import pandas as pd
-import json
 
-WEIGHTS = {"ml": 0.4, "rule": 0.3, "graph": 0.3}  # sum 1.0, configurable
-LEVELS = [(80,"CRITICAL"), (60,"HIGH"), (30,"MEDIUM"), (0,"LOW")]
 
-def classify(score):
-    for thresh, lvl in LEVELS:
-        if score >= thresh:
-            return lvl
+# Initial demo weights.
+# These can be tuned later after proper validation.
+WEIGHTS = {
+    "ml": 0.80,
+    "rule": 0.15,
+    "graph": 0.05,
+}
+def classify_risk(score):
+    """Convert final 0-100 score into a risk level."""
+
+    if score >= 75:
+        return "HIGH"
+
+    if score >= 50:
+        return "MEDIUM"
+
     return "LOW"
 
-def combine_scores(ml_df, rule_df, graph_df=None, graph_score_default=0):
-    """
-    ml_df: account_id, ml_score
-    rule_df: account_id, rule_score, triggered_rules, reasons
-    graph_df: account_id, graph_score, graph_reasons (from graph_analysis.analyze_graph) - optional
-    Returns: account_id, ml_score, rule_score, graph_score, final_score, risk_level, reasons
-    """
-    merged = pd.merge(ml_df, rule_df, on="account_id", how="outer")
-    merged["rule_score"] = merged["rule_score"].fillna(0)
-    merged["ml_score"] = merged["ml_score"].fillna(0)
-    if graph_df is not None and not graph_df.empty:
-        # only take needed cols
-        g = graph_df[["account_id", "graph_score", "graph_reasons"]]
-        merged = pd.merge(merged, g, on="account_id", how="left")
-        merged["graph_score"] = merged["graph_score"].fillna(graph_score_default)
-        merged["graph_reasons"] = merged["graph_reasons"].apply(lambda x: x if isinstance(x, list) else [])
-    else:
-        merged["graph_score"] = graph_score_default
-        merged["graph_reasons"] = [[] for _ in range(len(merged))]
 
-    out_rows = []
-    for _, r in merged.iterrows():
-        ml_s = float(r["ml_score"])
-        rule_s = float(r["rule_score"])
-        graph_s = float(r["graph_score"])
-        final = round(WEIGHTS["ml"]*ml_s + WEIGHTS["rule"]*rule_s + WEIGHTS["graph"]*graph_s, 2)
-        final = max(0, min(100, final))
-        level = classify(final)
-        # Build explainable reasons: ML + Rules + Graph
+def combine_scores(ml_scores, rule_scores, graph_scores):
+    """
+    Combine ML, rule and graph scores.
+
+    Returns one row per account.
+    """
+
+    # ---------------------------------------------------------
+    # 1. Merge ML + behavioral rules
+    # ---------------------------------------------------------
+
+    df = ml_scores.merge(
+        rule_scores,
+        on="account_id",
+        how="left"
+    )
+
+    # ---------------------------------------------------------
+    # 2. Add graph intelligence
+    # ---------------------------------------------------------
+
+    df = df.merge(
+        graph_scores,
+        on="account_id",
+        how="left"
+    )
+
+    # ---------------------------------------------------------
+    # 3. Handle missing scores
+    # ---------------------------------------------------------
+
+    df["ml_score"] = df["ml_score"].fillna(0)
+    df["rule_score"] = df["rule_score"].fillna(0)
+    df["graph_score"] = df["graph_score"].fillna(0)
+
+    # ---------------------------------------------------------
+    # 4. Weighted final risk score
+    # ---------------------------------------------------------
+
+    df["final_score"] = (
+        df["ml_score"] * WEIGHTS["ml"]
+        + df["rule_score"] * WEIGHTS["rule"]
+        + df["graph_score"] * WEIGHTS["graph"]
+    )
+
+    # Keep within 0-100
+    df["final_score"] = df["final_score"].clip(0, 100)
+
+    # ---------------------------------------------------------
+    # 5. Risk classification
+    # ---------------------------------------------------------
+
+    df["risk_level"] = df["final_score"].apply(classify_risk)
+
+    # ---------------------------------------------------------
+    # 6. Build explainable reasons
+    # ---------------------------------------------------------
+
+    def build_reasons(row):
+
         reasons = []
-        if ml_s >= 70:
-            reasons.append(f"High anomaly score ({ml_s:.0f}/100) vs peer accounts - unusual behavior.")
-        elif ml_s >= 50:
-            reasons.append(f"Moderate anomaly score ({ml_s:.0f}/100) - deviates from normal patterns.")
-        rule_reasons = r["reasons"] if isinstance(r["reasons"], list) else []
-        if rule_reasons and rule_reasons[0] != "No behavioral rule triggered - activity appears normal.":
-            reasons.extend(rule_reasons)
-        elif ml_s < 30 and not (isinstance(r.get("graph_reasons"), list) and len(r.get("graph_reasons"))>0):
-            reasons.append("Activity within normal range for peer group.")
-        elif ml_s < 50:
-            reasons.append("No strong behavioral flag, but anomaly score warrants review.")
-        # Graph explanations (backed by actual calculations)
-        graph_reasons = r.get("graph_reasons", [])
-        if isinstance(graph_reasons, list) and graph_reasons:
-            reasons.extend(graph_reasons)
-        # cap and keep most informative (ML + top rules + graph)
-        reasons = reasons[:8]
 
-        out_rows.append({
-            "account_id": r["account_id"],
-            "ml_score": round(ml_s,2),
-            "rule_score": round(rule_s,2),
-            "graph_score": round(graph_s,2),
-            "final_score": round(final,2),
-            "risk_level": level,
-            "reasons": reasons,
-            "triggered_rules": r.get("triggered_rules", [])
-        })
-    return pd.DataFrame(out_rows)
+        # ML explanation
+        if row["ml_score"] >= 75:
+            reasons.append(
+                f"High ML anomaly score: "
+                f"{row['ml_score']:.1f}/100."
+            )
+
+        elif row["ml_score"] >= 50:
+            reasons.append(
+                f"Moderate ML anomaly score: "
+                f"{row['ml_score']:.1f}/100."
+            )
+
+        # Rule explanations
+        rule_reasons = row.get("reasons", [])
+
+        if isinstance(rule_reasons, list):
+            reasons.extend(rule_reasons)
+
+        # Graph explanations
+        graph_reasons = row.get("graph_reasons", [])
+
+        if isinstance(graph_reasons, list):
+            reasons.extend(graph_reasons)
+
+        # Fallback
+        if not reasons:
+            reasons.append(
+                "No significant anomaly detected across "
+                "ML, behavioral, or graph signals."
+            )
+
+        return reasons
+
+    df["reasons"] = df.apply(build_reasons, axis=1)
+
+    # ---------------------------------------------------------
+    # 7. Round scores
+    # ---------------------------------------------------------
+
+    df["ml_score"] = df["ml_score"].round(2)
+    df["rule_score"] = df["rule_score"].round(2)
+    df["graph_score"] = df["graph_score"].round(2)
+    df["final_score"] = df["final_score"].round(2)
+
+    # ---------------------------------------------------------
+    # 8. Return required columns
+    # ---------------------------------------------------------
+
+    return df[
+        [
+            "account_id",
+            "ml_score",
+            "rule_score",
+            "graph_score",
+            "final_score",
+            "risk_level",
+            "reasons",
+        ]
+    ]
+
 
 if __name__ == "__main__":
-    from features import extract_features_from_db
-    from model import score_accounts
-    from rules import evaluate_rules
-    from graph_analysis import analyze_graph
-    df = extract_features_from_db()
-    ml = score_accounts(df)
-    rules = evaluate_rules(df)
-    graph_df, stats, _ = analyze_graph()
-    risk = combine_scores(ml, rules, graph_df)
-    print(risk.sort_values("final_score", ascending=False).head(10).to_string(index=False))
-    print(risk["risk_level"].value_counts().to_string())
+
+    print("MuleGuard risk module loaded successfully.")
     print("Weights:", WEIGHTS)
