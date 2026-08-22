@@ -59,3 +59,18 @@ CREATE TABLE IF NOT EXISTS risk_scores (
 CREATE INDEX IF NOT EXISTS idx_risk_final_score ON risk_scores(final_score DESC);
 CREATE INDEX IF NOT EXISTS idx_risk_level ON risk_scores(risk_level);
 
+-- Investigators (authentication)
+-- Stateless JWT auth: password_hash via bcrypt, role extensible to admin/analyst
+CREATE TABLE IF NOT EXISTS investigators (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'investigator' CHECK (role IN ('investigator', 'analyst', 'admin')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Unique lower-cased email for case-insensitive login, kept as separate index to remain idempotent
+CREATE UNIQUE INDEX IF NOT EXISTS idx_investigators_email_unique ON investigators (LOWER(email));
+

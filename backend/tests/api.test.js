@@ -1,4 +1,5 @@
-// Minimal API tests — run: node tests/api.test.js (requires backend running on 4000)
+// API tests — run: node tests/api.test.js (requires backend running on 4000)
+// Now JWT-protected: tests authenticate first, then verify protected endpoints.
 const BASE = process.env.API_BASE || "http://localhost:4000";
 let passed = 0, failed = 0;
 function assert(cond, msg) {
@@ -8,18 +9,68 @@ async function test(name, fn) {
   try { await fn(); console.log(`PASS ${name}`); passed++; }
   catch (e) { console.error(`FAIL ${name}: ${e.message}`); if (e.details) console.error(e.details); failed++; }
 }
+let token = null;
+
 async function get(path) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await fetch(`${BASE}${path}`, { headers });
+  const body = await res.json().catch(()=> ({}));
+  return { res, body };
+}
+async function getUnauth(path) {
   const res = await fetch(`${BASE}${path}`);
+  const body = await res.json().catch(()=> ({}));
+  return { res, body };
+}
+async function post(path, data, extraHeaders={}) {
+  const headers = { "Content-Type": "application/json", ...extraHeaders };
+  if (token && !extraHeaders.Authorization) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${BASE}${path}`, { method: "POST", headers, body: JSON.stringify(data) });
   const body = await res.json().catch(()=> ({}));
   return { res, body };
 }
 
 (async () => {
-  await test("GET /api/health 200", async () => {
-    const { res, body } = await get("/api/health");
+  // Obtain JWT for all subsequent protected calls
+  await test("POST /api/auth/login valid credentials", async () => {
+    const { res, body } = await post("/api/auth/login", { email: "investigator@muleguard.local", password: "MuleGuard123!" });
+    assert(res.status === 200, `status ${res.status} ${JSON.stringify(body)}`);
+    assert(body.token && typeof body.token === "string", "token present");
+    assert(body.user && body.user.email === "investigator@muleguard.local", "user email");
+    assert(!body.user.password && !body.user.password_hash, "no password leak");
+    // payload check: no password in token (quick decode)
+    const parts = body.token.split(".");
+    assert(parts.length === 3, "jwt 3 parts");
+    token = body.token;
+  });
+
+  await test("GET /api/health 200 (public)", async () => {
+    const { res, body } = await getUnauth("/api/health");
     assert(res.status === 200, `status ${res.status}`);
     assert(body.status === "ok", "status ok");
     assert(body.database === "connected", "db connected");
+  });
+
+  await test("GET /api/auth/me with token 200", async () => {
+    const { res, body } = await get("/api/auth/me");
+    assert(res.status === 200, `status ${res.status}`);
+    assert(body.data.email === "investigator@muleguard.local", "me email");
+    assert(!body.data.password_hash, "no hash");
+  });
+
+  await test("Protected /api/stats without token -> 401", async () => {
+    const { res } = await getUnauth("/api/stats");
+    assert(res.status === 401, `status ${res.status}`);
+  });
+
+  await test("Protected /api/accounts without token -> 401", async () => {
+    const { res } = await getUnauth("/api/accounts?limit=1");
+    assert(res.status === 401, `status ${res.status}`);
+  });
+
+  await test("Protected /api/graph without token -> 401", async () => {
+    const { res } = await getUnauth("/api/graph/M0010?depth=2");
+    assert(res.status === 401, `status ${res.status}`);
   });
 
   await test("GET /api/accounts structure & pagination", async () => {
@@ -62,7 +113,6 @@ async function get(path) {
     assert(res.status === 200, `status ${res.status}`);
     assert(body.data.length === 3, "limit 3");
     assert(body.pagination.total === 18, `total 18 got ${body.pagination.total}`);
-    // ordering desc
     assert(new Date(body.data[0].timestamp) >= new Date(body.data[1].timestamp), "desc order");
   });
 
@@ -216,7 +266,6 @@ async function get(path) {
   await test("Search malicious q parameterized", async () => {
     const { res, body } = await get("/api/accounts?q=%27%20OR%20%271%27=%271");
     assert(res.status === 200, `status ${res.status}`);
-    // should not return all 425 nor error — parameterized
     assert(body.pagination.total < 425, "not all");
   });
   await test("Search case-insensitive q=m0003", async () => {

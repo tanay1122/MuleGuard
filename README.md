@@ -356,6 +356,52 @@ Schema: [`db/schema.sql`](db/schema.sql) (idempotent — safe to re-run).
 | `transactions` | `id`, `from_account`, `to_account`, `amount`, `timestamp`, `type`, `is_fraud_label` | 5,184 rows; `is_fraud_label` is evaluation-only. Indexed on from/to/timestamp. |
 | `account_features` | 14 feature columns per account | Materialized from transactions by `ml/features.py`. |
 | `risk_scores` | `ml_score`, `rule_score`, `graph_score`, `final_score`, `risk_level`, `reasons` | One row per account; indexed on `final_score` and `risk_level`. |
+| `investigators` | `id`, `name`, `email`, `password_hash`, `role`, `created_at`, `updated_at` | Auth users; email unique (LOWER), bcrypt hash, role `investigator`/`analyst`/`admin`. |
+
+## Authentication
+
+MuleGuard now has **stateless JWT authentication** for the investigator console.
+
+**Flow**
+```
+Login Page (/login) → POST /api/auth/login (bcrypt verify) → JWT (sub,email,role,iat,exp) + user
+→ Frontend stores Bearer token (localStorage) + AuthContext
+→ Protected routes & API requests (Authorization: Bearer <token>)
+→ Express auth middleware verifies signature/exp + DB user lookup → allow/401
+→ Logout clears client token → redirect /login
+```
+
+**Backend**
+- `POST /api/auth/login` — validates email/password (400 if missing), bcrypt compare, generic `401 Invalid email or password` to avoid enumeration, returns `{ token, user }` without hash; `POST /api/auth/logout` is stateless (always 200, client must discard token); `GET /api/auth/me` is protected and returns canonical user.
+- JWT: `jsonwebtoken`, secret from `JWT_SECRET` (≥32 chars, `requireJwtSecret()` fails safe), expiry `JWT_EXPIRES_IN` (default `8h`), payload only `{ sub, email, role, iat, exp }`.
+- Middleware `auth` + `authorize(...roles)`: extracts `Bearer`, verifies, checks DB existence, attaches `req.user`; `401` for missing/malformed/expired/invalid, `403` for role. Uses parameterized queries throughout.
+- Protected: `/api/stats`, `/api/accounts*`, `/api/graph*`. Public: `/api/health`, `/api/auth/login`, `/api/auth/logout`. CORS allows `Authorization` header.
+
+**Frontend**
+- `AuthContext` holds `{ token, user, authenticated, loading, login, logout }`; on mount validates via `GET /api/auth/me`; handles `401` centrally by clearing storage and redirecting to `/login` without loop.
+- `ProtectedRoute` guards `/`, `/dashboard`, `/accounts`, `/accounts/:id`, `/graph/:id`; unauthenticated → `/login`; authenticated visiting `/login` → `/`.
+- Central `api/client.js` attaches `Authorization: Bearer` from `localStorage` and handles `401` globally (dispatches `muleguard:unauthorized`, clears storage, redirects).
+- `Login` page: MuleGuard branding, email/password, loading, validation, generic error, dev hint.
+- `Layout` shows investigator name/role/email + logout (desktop + mobile); logout clears token and redirects.
+
+**Token Storage Tradeoff**
+- Chosen: `localStorage` + Bearer header (compatible with existing Vite proxy, no cookie parser, `credentials:false`, simple SPA). Documented tradeoff: vulnerable to XSS if script injection exists; MuleGuard mitigates by having no user-generated HTML / no `dangerouslySetInnerHTML` and short `8h` expiry. Future migration to `HttpOnly`, `Secure`, `SameSite=Strict` cookies with CSRF token is straightforward — add `cookie-parser`, set cookie on login, double-submit CSRF.
+
+**Roles**
+- Current: `investigator` (default). Extensible to `analyst`, `admin` via `CHECK` constraint and `authorize` middleware; no RBAC sprawl.
+
+**Seed Dev Investigator**
+```bash
+# .env controls seed, never in prod without SEED_ALLOW_PRODUCTION=1
+SEED_INVESTIGATOR_EMAIL=investigator@muleguard.local
+SEED_INVESTIGATOR_PASSWORD=MuleGuard123!
+npm run seed   # also seeds via auto-DDL idempotent
+# or: node src/seedInvestigator.js
+# reset: SEED_RESET_PASSWORD=1 npm run seed
+# login: { "email": "investigator@muleguard.local", "password": "MuleGuard123!" }
+```
+
+Security: `bcryptjs` (12 rounds), parameterized SQL, input validation, generic login errors, no hash/jwt secret in repo, `JWT_SECRET` from env, `401` generic, CORS with `Authorization`, no stack leaks. See [docs/API.md](docs/API.md) for full auth endpoints.
 
 ## Project Structure
 
@@ -364,18 +410,21 @@ MuleGuard/
 ├── backend/                 # Express REST API
 │   ├── src/
 │   │   ├── app.js           # Express app, CORS, routers, error handling
-│   │   ├── config.js        # env-driven config
+│   │   ├── config.js        # env-driven config (JWT_SECRET, JWT_EXPIRES_IN)
 │   │   ├── db.js            # pg connection pool
-│   │   ├── routes/          # health, stats, accounts, graph
-│   │   ├── services/        # accountService, graphService, statsService
-│   │   └── middleware/      # errorHandler (no stack traces leaked)
-│   ├── tests/api.test.js    # API integration tests
+│   │   ├── routes/          # health, stats, accounts, graph, auth (login/me/logout)
+│   │   ├── services/        # accountService, graphService, statsService, authService
+│   │   ├── middleware/      # errorHandler, auth (JWT verify)
+│   │   └── seedInvestigator.js # dev seed for investigator@muleguard.local
+│   ├── tests/api.test.js    # API integration tests (now auth-aware)
+│   ├── tests/auth.test.js   # 27 auth tests (login/JWT/protected/logout/security)
 │   └── package.json
 ├── frontend/                # React + Vite investigator console
 │   ├── src/
-│   │   ├── api/             # API clients (accounts, graph, stats)
-│   │   ├── components/      # RiskGauge, GraphView, tables, panels, badges
-│   │   ├── pages/           # Dashboard, Accounts, AccountDetail, GraphInvestigation
+│   │   ├── api/             # API clients (accounts, graph, stats, auth) + Bearer interceptor
+│   │   ├── components/      # RiskGauge, GraphView, tables, panels, badges, ProtectedRoute
+│   │   ├── context/         # AuthContext (token/user/loading/authenticated)
+│   │   ├── pages/           # Dashboard, Accounts, AccountDetail, GraphInvestigation, Login
 │   │   ├── hooks/  utils/  App.jsx  main.jsx
 │   │   └── vite.config.js   # manualChunks: reactflow / recharts / vendor
 │   └── package.json
@@ -421,7 +470,10 @@ Prerequisites:
    DATABASE_URL=postgresql://postgres:postgres@localhost:5432/muleguard
    BACKEND_PORT=4000
    FRONTEND_ORIGIN=http://localhost:5173
+   JWT_SECRET=<strong-random-≥32-chars>  # generate: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+   JWT_EXPIRES_IN=8h
    ```
+   See `.env.example` for `BCRYPT_ROUNDS` and seed vars. **Never commit `.env`** (gitignored); never hardcode secrets.
 
 2. Install Python dependencies:
    ```bash
@@ -445,7 +497,8 @@ Prerequisites:
 2. **Generate + load data** (deterministic, seed 42)
    ```bash
    python ml/generate_data.py     # writes data/synthetic/*.csv
-   python ml/load_data.py          # applies schema + loads CSVs (idempotent)
+   python ml/load_data.py          # applies schema + loads CSVs (idempotent) — also creates investigators table
+   # or: psql -U postgres -d muleguard -f db/schema.sql  # idempotent
    ```
 
 3. **Run the ML pipeline**
@@ -453,14 +506,23 @@ Prerequisites:
    python ml/run_pipeline.py      # features → ML → rules → graph → risk → PostgreSQL
    ```
 
-4. **Start the backend**
+4. **Seed dev investigator** (env-controlled, not hardcoded in startup)
    ```bash
-   cd backend && npm run dev       # http://localhost:4000/api/health → {status:"ok"}
+   cd backend && npm run seed      # creates investigator@muleguard.local / MuleGuard123! (dev only)
+   # customize via .env: SEED_INVESTIGATOR_EMAIL/PASSWORD/NAME/ROLE
+   # in production set SEED_ALLOW_PRODUCTION=1 and explicit vars if you must seed
    ```
 
-5. **Start the frontend**
+5. **Start the backend**
    ```bash
-   cd frontend && npm run dev      # http://localhost:5173/
+   cd backend && npm run dev       # http://localhost:4000/api/health → {status:"ok"} (public)
+   # auth endpoints: POST /api/auth/login, GET /api/auth/me, POST /api/auth/logout
+   ```
+
+6. **Start the frontend**
+   ```bash
+   cd frontend && npm run dev      # http://localhost:5173/ → redirects to /login if unauthenticated
+   # login with seeded investigator, then Dashboard/Accounts/Graph are gated by ProtectedRoute
    ```
    For a production build: `npm run build && npm run preview`.
 
@@ -473,10 +535,11 @@ Prerequisites:
   ```bash
   python ml/test_phase2.py
   ```
-- **API tests** — `backend/tests/api.test.js` is an integration suite of **35 test cases** (run
-  against a live backend on port 4000) covering health, stats, account listing with
-  search/sort/filter/pagination, transactions, connected accounts, graph depth, trace, and
-  boundary/validation cases.
+- **Auth tests** — `backend/tests/auth.test.js` is a **27-case** suite covering login (valid/invalid/unknown/missing/format, case-insensitive), JWT (valid/missing/invalid/malformed/expired), protected APIs (unauth 401 vs auth 200 for stats/accounts/transactions/graph/trace), logout (stateless, client-side discard), and security (bcrypt hash, no hash leak, minimal JWT payload, no hardcoded `JWT_SECRET`, generic errors):
+  ```bash
+  node backend/tests/auth.test.js
+  ```
+- **API tests** — `backend/tests/api.test.js` is now **auth-aware** (40 cases, up from 35): logs in as `investigator@muleguard.local` to obtain JWT, then covers health (public), `GET /api/auth/me`, unauth `401` for protected endpoints, plus all prior stats/account/transactions/connected/graph/trace/search/boundary cases with `Authorization: Bearer`:
   ```bash
   node backend/tests/api.test.js
   ```
@@ -514,7 +577,7 @@ The full evaluation is preserved and unvarnished in `docs/ML_EVALUATION.md`.
   are ubiquitous in dense random traffic; greedy chains may miss optimal layering).
 - **No labels in training** — by design — but this also means there is no supervised performance
   claim anywhere.
-- **No authentication, no authorization, no deployment pipeline.** This is an MVP/prototype.
+- **No deployment pipeline** (auth is local JWT, no refresh/rotation/audit log yet).
 - **Risk engine inconsistency** (see [Risk Scoring](#risk-scoring)): code, docs, and tests disagree
   on the weight split and the `CRITICAL` tier.
 
@@ -523,7 +586,7 @@ The full evaluation is preserved and unvarnished in `docs/ML_EVALUATION.md`.
 - Tune weights/thresholds with real labels and cost-sensitive learning.
 - Ingest real or PaySim-style data; add temporal/amount-filtered graph features to reduce hub
   false positives.
-- Add authentication, role-based access, and audit logging for investigators.
+- Harden auth further: refresh tokens/rotation, HttpOnly `Secure`/`SameSite` cookies + CSRF, audit logging, rate-limiting on login, and `admin`/`analyst` RBAC using existing `authorize` middleware and `role` column.
 - Real-time / streaming scoring instead of batch pipeline.
 - Richer graph features (community detection, amount-weighted paths) and better cycle/chaining.
 - End-to-end (Playwright) tests and CI.
@@ -549,5 +612,4 @@ Built by the MuleGuard team. (Add contributor names here.)
 
 ## License
 
-Hackathon MVP — provided as-is for demonstration. No authentication, no real financial data, no
-deployment included.
+Hackathon MVP — provided as-is for demonstration. Now includes JWT authentication (stateless, bcrypt, role-extensible) but still uses synthetic data only — no real financial data, no deployment included.

@@ -4,6 +4,9 @@ import Layout from "./components/layout/Layout.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Accounts from "./pages/Accounts.jsx";
 import AccountDetail from "./pages/AccountDetail.jsx";
+import Login from "./pages/Login.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import { AuthProvider } from "./context/AuthContext.jsx";
 
 const GraphInvestigation = lazy(() => import("./pages/GraphInvestigation.jsx"));
 
@@ -15,18 +18,28 @@ function Loading() {
   return <div className="p-6 text-sm text-slate-400">Loading…</div>;
 }
 
+function ProtectedLayout({ children }) {
+  return (
+    <ProtectedRoute>
+      <Layout>{children}</Layout>
+    </ProtectedRoute>
+  );
+}
+
 export default function App() {
   return (
-    <Layout>
+    <AuthProvider>
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/accounts" element={<Accounts />} />
-          <Route path="/accounts/:id" element={<AccountDetail />} />
-          <Route path="/graph/:id" element={<GraphInvestigation />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<ProtectedLayout><Dashboard /></ProtectedLayout>} />
+          <Route path="/dashboard" element={<ProtectedLayout><Dashboard /></ProtectedLayout>} />
+          <Route path="/accounts" element={<ProtectedLayout><Accounts /></ProtectedLayout>} />
+          <Route path="/accounts/:id" element={<ProtectedLayout><AccountDetail /></ProtectedLayout>} />
+          <Route path="/graph/:id" element={<ProtectedLayout><GraphInvestigation /></ProtectedLayout>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
-    </Layout>
+    </AuthProvider>
   );
 }

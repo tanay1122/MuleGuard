@@ -207,35 +207,118 @@ Directed money-flow path (BFS) between two accounts.
 
 ---
 
+## Authentication
+
+All investigation endpoints (`/api/stats`, `/api/accounts/*`, `/api/graph/*`) are **protected** and require a valid JWT via `Authorization: Bearer <token>`. Only `/api/health` and `/api/auth/login` / `/api/auth/logout` are public. Unauthenticated requests receive `401 { error: "Unauthorized: ..." }`.
+
+### POST /api/auth/login
+
+Authenticate investigator and obtain JWT.
+
+**Request**
+```json
+{ "email": "investigator@muleguard.local", "password": "MuleGuard123!" }
+```
+
+**Success 200**
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": { "id": 1, "name": "Lead Investigator", "email": "investigator@muleguard.local", "role": "investigator" }
+}
+```
+
+**Errors**
+- `400 { error: "Email and password are required" }` — missing fields or invalid email format
+- `401 { error: "Invalid email or password" }` — generic to avoid enumeration; never leaks whether email exists
+
+Never returns `password` or `password_hash`. Token payload is minimal: `{ sub: userId, email, role, iat, exp }`.
+
+### GET /api/auth/me
+
+Return currently authenticated investigator. Requires `Authorization: Bearer <token>`.
+
+**Response 200**
+```json
+{ "data": { "id": 1, "name": "Lead Investigator", "email": "investigator@muleguard.local", "role": "investigator", "created_at": "...", "updated_at": "..." } }
+```
+
+**401** if token missing / malformed / expired / signature invalid / user no longer exists.
+
+### POST /api/auth/logout
+
+Stateless logout. Server does **not** destroy JWT (JWT is stateless, no session store). Client must discard token from storage (`localStorage.removeItem("muleguard_token")`) and clear auth state. This endpoint always returns `200` even without a token to avoid `401` loops on the client.
+
+**Response 200**
+```json
+{ "message": "Logged out successfully. Discard token client-side.", "note": "MuleGuard uses stateless JWT access tokens. Server does not store sessions; logout is client-side token removal. Token remains valid until expiry but client must stop sending it." }
+```
+
+### Protected Endpoints
+
+| Endpoint | Auth required |
+|---|---|
+| `GET /api/health` | **No** — public liveness probe |
+| `POST /api/auth/login` | **No** |
+| `POST /api/auth/logout` | **No** (succeeds without token) |
+| `GET /api/auth/me` | **Yes** |
+| `GET /api/stats` | **Yes** |
+| `GET /api/accounts` | **Yes** |
+| `GET /api/accounts/:id` | **Yes** |
+| `GET /api/accounts/:id/transactions` | **Yes** |
+| `GET /api/accounts/:id/connected` | **Yes** |
+| `GET /api/graph/:id` | **Yes** |
+| `GET /api/graph/trace` | **Yes** |
+
+Requests without `Authorization: Bearer <token>` → `401`. Invalid / expired / malformed token → `401` with generic `Unauthorized: ...` (never leaks secret or stack).
+
+### JWT Details
+
+- Secret from `JWT_SECRET` env (≥32 chars, `requireJwtSecret()` fails safe if missing/short)
+- Expiry from `JWT_EXPIRES_IN` (default `8h`)
+- `jsonwebtoken` verify checks signature + `exp`
+- Middleware: extract Bearer → verify → lookup user `SELECT ... WHERE id=$1` → attach `req.user`, or `401`/`403`
+
 ## Validation & Errors
 
-- 400 for invalid `limit/offset/sort/order/risk_level/depth/max_depth` or missing required params.
+- 400 for invalid `limit/offset/sort/order/risk_level/depth/max_depth` or missing required params, or invalid login payload.
+- 401 for missing/invalid/expired JWT or invalid login credentials.
+- 403 for role insufficient (extensible via `authorize("admin")` middleware).
 - 404 for account/path not found.
-- 500 for DB failure (never leaks SQL).
+- 500 for DB failure (never leaks SQL, password, token, or stack).
 
-All DB access uses parameterized queries (`$1`, `ANY($1)`), never interpolates user input.
+All DB access uses parameterized queries (`$1`, `ANY($1)`), never interpolates user input. Passwords are `bcryptjs` hashed (`BCRYPT_ROUNDS`, default 12) and never stored or returned in plaintext.
 
 ## CORS
 
-`FRONTEND_ORIGIN` env (default `http://localhost:5173`) — `cors({ origin: config.frontendOrigin })`.
+`FRONTEND_ORIGIN` env (default `http://localhost:5173`) — `cors({ origin: config.frontendOrigin, allowedHeaders: ["Content-Type","Authorization"] })`. No cookies; `credentials: false` because auth is Bearer token.
 
 ## Environment
 
 - `DATABASE_URL` — PostgreSQL connection string
 - `BACKEND_PORT` / `PORT` — default 4000
 - `FRONTEND_ORIGIN` — Vite origin
+- `JWT_SECRET` — **required**, ≥32 chars, random (e.g. `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`)
+- `JWT_EXPIRES_IN` — default `8h` (e.g. `1h`, `8h`, `7d`)
+- `BCRYPT_ROUNDS` — default `12`
+- Seed (dev only): `SEED_INVESTIGATOR_EMAIL`, `SEED_INVESTIGATOR_PASSWORD`, `SEED_INVESTIGATOR_NAME`, `SEED_INVESTIGATOR_ROLE` (+ `SEED_ALLOW_PRODUCTION`, `SEED_RESET_PASSWORD`)
 
-## Example cURL
+## Example cURL (authenticated)
 
 ```bash
+# login and capture token
+TOKEN=$(curl -s http://localhost:4000/api/auth/login -H "Content-Type: application/json" -d '{"email":"investigator@muleguard.local","password":"MuleGuard123!"}' | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).token")
+
 curl http://localhost:4000/api/health
-curl http://localhost:4000/api/stats
-curl "http://localhost:4000/api/accounts?sort=risk&order=desc&limit=5"
-curl "http://localhost:4000/api/accounts?q=M0003"
-curl http://localhost:4000/api/accounts/M0003
-curl "http://localhost:4000/api/accounts/M0003/transactions?limit=3&order=desc"
-curl "http://localhost:4000/api/accounts/M0003/transactions?limit=3&order=asc"
-curl http://localhost:4000/api/accounts/M0003/connected
-curl "http://localhost:4000/api/graph/M0010?depth=2"
-curl "http://localhost:4000/api/graph/trace?from=M0021&to=C0139"
+curl http://localhost:4000/api/stats -H "Authorization: Bearer $TOKEN"
+curl "http://localhost:4000/api/accounts?sort=risk&order=desc&limit=5" -H "Authorization: Bearer $TOKEN"
+curl "http://localhost:4000/api/accounts?q=M0003" -H "Authorization: Bearer $TOKEN"
+curl http://localhost:4000/api/accounts/M0003 -H "Authorization: Bearer $TOKEN"
+curl "http://localhost:4000/api/accounts/M0003/transactions?limit=3&order=desc" -H "Authorization: Bearer $TOKEN"
+curl "http://localhost:4000/api/accounts/M0003/transactions?limit=3&order=asc" -H "Authorization: Bearer $TOKEN"
+curl http://localhost:4000/api/accounts/M0003/connected -H "Authorization: Bearer $TOKEN"
+curl "http://localhost:4000/api/graph/M0010?depth=2" -H "Authorization: Bearer $TOKEN"
+curl "http://localhost:4000/api/graph/trace?from=M0021&to=C0139" -H "Authorization: Bearer $TOKEN"
+curl http://localhost:4000/api/auth/me -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:4000/api/auth/logout
 ```
