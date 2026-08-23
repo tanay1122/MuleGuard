@@ -34,6 +34,20 @@ if (process.env.SEED_ALLOW_PRODUCTION === "1") {
   console.log("[server] Startup seed skipped (set SEED_ALLOW_PRODUCTION=1 to enable demo investigator)");
 }
 
+// Demo dataset bootstrap — ONLY when LOAD_DEMO_DATA=1 and accounts==0 (one-time)
+// Reuses data/synthetic/*.csv + ml/run_pipeline.py fallback to data/processed/*.csv
+// Never deletes when accounts>0; safe for concurrent restarts.
+if (process.env.LOAD_DEMO_DATA === "1") {
+  try {
+    const { runDemoBootstrap } = await import("./demoBootstrap.js");
+    await runDemoBootstrap();
+  } catch (e) {
+    console.error("[demo] Demo bootstrap failed (will not block server):", e.message);
+  }
+} else {
+  console.log("[demo] Demo bootstrap skipped (set LOAD_DEMO_DATA=1 to enable one-time synthetic load)");
+}
+
 app.listen(config.port, HOST, () => {
   console.log(`MuleGuard backend listening on http://${HOST}:${config.port} (PORT=${config.port}, NODE_ENV=${process.env.NODE_ENV || "development"})`);
 });

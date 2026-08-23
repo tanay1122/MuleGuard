@@ -143,6 +143,7 @@ Expected: `200 { status:"ok", database:"connected" }`
 | `SEED_INVESTIGATOR_NAME` | no | `Lead Investigator` |  |
 | `SEED_INVESTIGATOR_ROLE` | no | `investigator` | `investigator`/`analyst`/`admin` |
 | `SEED_RESET_PASSWORD` | no | `1` | If set, startup seed overwrites existing password (otherwise never) |
+| `LOAD_DEMO_DATA` | demo prod | `1` | **One-time** synthetic bootstrap: when `accounts==0` loads `data/synthetic/*.csv` then runs `ml/run_pipeline.py` (fallback to `data/processed/*.csv`). Skipped if `accounts>0` or not `1`. Remove after first successful init. |
 
 **Do not set** `VITE_*` on backend; never set `DATABASE_URL` without `sslmode` on managed hosts without `DB_SSL`.
 
@@ -329,8 +330,8 @@ cd frontend && npm install && npm run dev  # http://localhost:5173 (proxy /api)
 
 **Initialize DB (once — now auto on startup, manual still works)**
 1. **Schema:** On next Render deploy, `initDb()` auto-applies `db/schema.sql` (idempotent). Or manual: `psql "$DATABASE_URL" -f db/schema.sql` / `npm --prefix backend run db:init` / `python ml/load_data.py`.
-2. **Demo data (optional):** `python ml/generate_data.py && DATABASE_URL="..." python ml/load_data.py && DATABASE_URL="..." python ml/run_pipeline.py` then verify `psql ... -c "SELECT risk_level, COUNT(*) FROM risk_scores GROUP BY risk_level;"`.
-3. **Seed:** **Automatic** if Render env has `SEED_ALLOW_PRODUCTION=1` (+ optional `SEED_INVESTIGATOR_*`) — seeded on startup. Or manual: `SEED_ALLOW_PRODUCTION=1 DATABASE_URL=... npm --prefix backend run seed`. Idempotent; existing account never overwritten unless `SEED_RESET_PASSWORD=1`.
+2. **Demo data (one-time, Render Free):** Set `LOAD_DEMO_DATA=1` in Render env (with `SEED_ALLOW_PRODUCTION=1`). On next deploy, startup checks `SELECT COUNT(*) FROM accounts` — **only if 0**, loads `data/synthetic/accounts.csv` (425) + `transactions.csv` (5184) then runs `ml/run_pipeline.py` (or fallback `data/processed/*.csv`) to populate `account_features` + `risk_scores`. Logs: `[demo] Production database is empty; loading synthetic dataset...` → `[demo] Accounts loaded: 425` → `[demo] Transactions loaded: 5184` → `[demo] ML pipeline completed`. **Remove `LOAD_DEMO_DATA` after first success** — subsequent restarts log `[demo] Existing data detected; skipping demo bootstrap` and never delete. Manual alternative (no env): `DATABASE_URL=<prod> python ml/load_data.py && DATABASE_URL=<prod> python ml/run_pipeline.py`.
+3. **Seed:** **Automatic** if Render env has `SEED_ALLOW_PRODUCTION=1` (+ optional `SEED_INVESTIGATOR_*`) — seeded on startup (after schema). Or manual: `SEED_ALLOW_PRODUCTION=1 DATABASE_URL=... npm --prefix backend run seed`. Idempotent; existing account never overwritten unless `SEED_RESET_PASSWORD=1`.
 
 **Vercel**
 1. New Project → Import GitHub → Root Directory `frontend` → Framework Vite → Build `npm run build` → Output `dist` → Env `VITE_API_URL=https://<render-api>/api` → Deploy.
