@@ -1,10 +1,20 @@
+# Env - never commit secrets (covers root, backend/, frontend/ and variants)
+.env
+.env.local
+.env.production
+.env.development
+.env.*.local
+!.env.example
+!frontend/.env.example
+!backend/.env.example
+# Allow example files only
+
 # Python
 __pycache__/
 *.py[cod]
 *.pyo
 .venv/
 venv/
-.env
 *.egg-info/
 dist/
 build/
@@ -13,7 +23,6 @@ build/
 node_modules/
 dist/
 .next/
-.env.local
 
 # Data (keep structure, ignore large CSVs)
 data/raw/*.csv

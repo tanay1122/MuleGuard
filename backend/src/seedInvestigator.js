@@ -22,9 +22,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 dotenv.config();
 
+const shouldUseSsl = (() => {
+  if (process.env.DB_SSL === "true" || process.env.PGSSLMODE === "require") return true;
+  if (process.env.NODE_ENV === "production") {
+    const url = (process.env.DATABASE_URL || "").toLowerCase();
+    if (url.includes("render.com") || url.includes("neon.tech") || url.includes("supabase") || url.includes("amazonaws.com") || url.includes("sslmode=require")) return true;
+  }
+  return false;
+})();
+
 const config = {
   dbUrl: process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/muleguard",
   bcryptRounds: parseInt(process.env.BCRYPT_ROUNDS || "12", 10),
+  useSsl: shouldUseSsl,
 };
 
 const email = (process.env.SEED_INVESTIGATOR_EMAIL || "investigator@muleguard.local").trim().toLowerCase();
@@ -49,7 +59,10 @@ if (!["investigator", "analyst", "admin"].includes(role)) {
 
 async function main() {
   const { Pool } = pg;
-  const pool = new Pool({ connectionString: config.dbUrl });
+  const pool = new Pool({
+    connectionString: config.dbUrl,
+    ...(config.useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
 
   try {
     // Ensure investigators table exists by applying minimal DDL idempotently

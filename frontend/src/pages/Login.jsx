@@ -35,7 +35,7 @@ export default function Login() {
       if (e.status === 400 || e.status === 401) {
         setErr(msg);
       } else if (e.message === "Failed to fetch") {
-        setErr("Unable to connect to MuleGuard API. Is the backend running on http://localhost:4000?");
+        setErr("Unable to connect to MuleGuard API. Please check your connection and try again.");
       } else {
         setErr(msg || "Login failed. Please try again.");
       }

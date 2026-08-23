@@ -526,6 +526,23 @@ Prerequisites:
    ```
    For a production build: `npm run build && npm run preview`.
 
+## Deployment
+
+MuleGuard is deployment-ready for **Vercel (frontend) + Render (backend + Postgres)** without Docker.
+
+Full step-by-step including database initialization, Render/Vercel env vars, CORS, JWT, health checks and production verification: **see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
+
+Quick start:
+
+```bash
+# Backend on Render: Root backend, Build npm install, Start npm start, Health /api/health
+# Env: DATABASE_URL (with sslmode=require), FRONTEND_ORIGIN=https://<vercel-app>, JWT_SECRET (≥32 chars), NODE_ENV=production
+# Frontend on Vercel: Root frontend, Build npm run build, Output dist
+# Env: VITE_API_URL=https://<render-api>/api   (public, set before build)
+```
+
+Local still works via `vite proxy /api → http://localhost:4000` and `DATABASE_URL` localhost without SSL.
+
 ## Testing
 
 - **ML / pipeline tests** — `ml/test_phase2.py` contains 9 test functions covering graph

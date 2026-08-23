@@ -6,7 +6,9 @@ router.get("/", async (req, res) => {
     await checkDb();
     res.json({ status: "ok", database: "connected", timestamp: new Date().toISOString() });
   } catch (e) {
-    res.status(500).json({ status: "error", database: "disconnected", error: e.message });
+    // Do not leak internal error details (connection string, stack) to clients
+    console.error("[health] DB check failed:", e.message);
+    res.status(500).json({ status: "error", database: "disconnected", error: "Database unavailable" });
   }
 });
 export default router;

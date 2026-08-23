@@ -11,7 +11,22 @@ import { notFound, errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
 
-app.use(cors({ origin: config.frontendOrigin, credentials: false, allowedHeaders: ["Content-Type", "Authorization"] }));
+// Production-safe CORS: supports comma-separated FRONTEND_ORIGIN (e.g. "https://app.vercel.app,http://localhost:5173")
+// Allows requests without Origin (curl, health checks, same-origin) and rejects unknown origins in production without using wildcard "*".
+const corsOptions = {
+  credentials: false,
+  allowedHeaders: ["Content-Type", "Authorization"],
+  origin(origin, cb) {
+    // Allow non-browser / same-origin requests without Origin header
+    if (!origin) return cb(null, true);
+    if (config.allowedOrigins.includes(origin)) return cb(null, true);
+    // In development, be permissive for localhost variants if FRONTEND_ORIGIN was left at default
+    if (config.nodeEnv !== "production" && origin.startsWith("http://localhost:")) return cb(null, true);
+    return cb(new Error(`CORS: origin not allowed: ${origin}`));
+  },
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 
 app.use("/api/health", healthRouter);
