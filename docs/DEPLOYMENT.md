@@ -45,9 +45,13 @@ Schema is idempotent (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`
 psql "$DATABASE_URL" -f db/schema.sql
 # or
 python ml/load_data.py  # also applies schema then loads CSVs
+# or (backend auto-init on startup also does this)
+npm --prefix backend run db:init
 ```
 
 Tables: `accounts`, `transactions` (5,184 rows synthetic), `account_features` (14 cols), `risk_scores` (ML+rules+graph), `investigators`.
+
+> **Production auto-init (new):** Since this fix, the backend runs `initDb()` on startup (`backend/src/db.js` → `backend/src/server.js`) which loads `db/schema.sql` via `fs` + `pool.query()`. It is **fully idempotent**, **never DROP/TRUNCATE**, and safe for concurrent instances (Postgres `IF NOT EXISTS`). An empty Render Postgres is therefore self-healing on next deploy/restart — no manual `psql` required for the 5 tables. The file is resolved via multiple candidates (`../../db/schema.sql` → `db/schema.sql`) so it works both locally and when Render `Root Directory=backend`. If `schema.sql` is not found, the server logs `[db] schema.sql not found` and still starts (health stays 200) so you can still apply it manually.
 
 ### 2.3 Load data (production initial load)
 
@@ -116,8 +120,11 @@ Expected: `200 { status:"ok", database:"connected" }`
 
 ### Logs to expect on boot
 ```
+[db] Initializing schema from /opt/render/project/src/db/schema.sql ...
+[db] Schema initialization complete (idempotent)
 MuleGuard backend listening on http://0.0.0.0:10000 (PORT=10000, NODE_ENV=production)
 ```
+If you see `[db] schema.sql not found`, the DB was not initialized — run `psql "$DATABASE_URL" -f db/schema.sql` manually.
 
 ---
 
@@ -238,6 +245,7 @@ Verify via Vercel preview + Render logs + DB `SELECT risk_level, COUNT(*) FROM r
 | `500 JWT_SECRET missing` on login | `JWT_SECRET` not set or <32 chars on Render | Set strong 48-byte hex in Render env, redeploy |
 | `CORS error` in browser console | `FRONTEND_ORIGIN` mismatch | Set to exact Vercel URL (`https://...vercel.app`), redeploy backend |
 | `502 / 500 database disconnected` | `DATABASE_URL` wrong or SSL missing | Use External URL, add `?sslmode=require` or `DB_SSL=true`, test `psql "$DATABASE_URL" -c "SELECT 1"` |
+| `500 relation "investigators" does not exist (42P01)` | Production DB never had `db/schema.sql` applied (health is 200 but schema empty) | Fixed by auto-init on startup (redeploy backend) **or** manual `psql "$DATABASE_URL" -f db/schema.sql` then `SEED_ALLOW_PRODUCTION=1 npm --prefix backend run seed`. Verify `\dt` shows 5 tables. |
 | Frontend `Unable to connect` | `VITE_API_URL` not set or wrong | Set `https://<backend>/api` in Vercel env, **rebuild** (Vite embeds at build time) |
 | Direct `/accounts/...` refresh → Vercel 404 | Missing `vercel.json` rewrite | Ensure `frontend/vercel.json` exists and Root Directory is `frontend` |
 | `401` after login refresh | Token not attached or expired | Check `localStorage muleguard_token`, `JWT_EXPIRES_IN`, clock skew |
