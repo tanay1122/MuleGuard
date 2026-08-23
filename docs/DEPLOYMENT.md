@@ -68,6 +68,8 @@ Verify: `psql "$DATABASE_URL" -c "SELECT COUNT(*) FROM accounts; SELECT risk_lev
 
 ### 2.4 Seed investigator (first login)
 
+**Manual (local or Render Shell if available):**
+
 ```bash
 # Backend host must have DATABASE_URL and JWT vars set
 cd backend
@@ -75,6 +77,26 @@ cd backend
 SEED_ALLOW_PRODUCTION=1 SEED_INVESTIGATOR_EMAIL=lead@yourorg.com SEED_INVESTIGATOR_PASSWORD='<strong-16+>' SEED_INVESTIGATOR_NAME='Lead Investigator' npm run seed
 # Or via Render shell: same env
 ```
+
+**Automatic (Render Free — no Shell, hackathon demo):**
+
+Since `backend/src/server.js` now runs `initDb()` then optionally `seedInvestigator()` on startup, you can auto-seed without Shell by setting in **Render → Environment**:
+
+```
+SEED_ALLOW_PRODUCTION=1
+SEED_INVESTIGATOR_EMAIL=investigator@muleguard.local
+SEED_INVESTIGATOR_PASSWORD=MuleGuard123!   # demo only — override with strong value
+SEED_INVESTIGATOR_NAME=Lead Investigator
+SEED_INVESTIGATOR_ROLE=investigator
+```
+
+On next deploy/restart the server logs:
+```
+[db] Schema initialization complete (idempotent)
+[server] SEED_ALLOW_PRODUCTION=1 — running startup investigator seed (idempotent)...
+[seed] Created investigator: investigator@muleguard.local (id=1, role=investigator)
+```
+The seed is **idempotent**: if the account already exists it does **nothing** (does not overwrite password) unless `SEED_RESET_PASSWORD=1`. No plaintext password is logged in `NODE_ENV=production`. Manual `npm run seed` remains the source of truth (`backend/src/seedInvestigator.js`).
 
 `backend/src/seedInvestigator.js` is idempotent; use `SEED_RESET_PASSWORD=1` to rotate.
 
@@ -115,6 +137,12 @@ Expected: `200 { status:"ok", database:"connected" }`
 | `PORT` | auto | injected by Render | `BACKEND_PORT` overrides locally; do not set manually on Render |
 | `DB_SSL` | conditional | `true` | Set if provider requires SSL but URL lacks flag |
 | `PGSSLMODE` | conditional | `require` | Alternative to DB_SSL |
+| `SEED_ALLOW_PRODUCTION` | demo prod | `1` | Enables **automatic** startup seed (idempotent). Without it, seed is blocked in `production`. |
+| `SEED_INVESTIGATOR_EMAIL` | demo prod | `investigator@muleguard.local` | Override for auto/manual seed |
+| `SEED_INVESTIGATOR_PASSWORD` | demo prod | `MuleGuard123!` | **Demo only** — set strong value in Render; never logged in prod |
+| `SEED_INVESTIGATOR_NAME` | no | `Lead Investigator` |  |
+| `SEED_INVESTIGATOR_ROLE` | no | `investigator` | `investigator`/`analyst`/`admin` |
+| `SEED_RESET_PASSWORD` | no | `1` | If set, startup seed overwrites existing password (otherwise never) |
 
 **Do not set** `VITE_*` on backend; never set `DATABASE_URL` without `sslmode` on managed hosts without `DB_SSL`.
 
@@ -122,7 +150,17 @@ Expected: `200 { status:"ok", database:"connected" }`
 ```
 [db] Initializing schema from /opt/render/project/src/db/schema.sql ...
 [db] Schema initialization complete (idempotent)
+[server] Startup seed skipped (set SEED_ALLOW_PRODUCTION=1 to enable demo investigator)
 MuleGuard backend listening on http://0.0.0.0:10000 (PORT=10000, NODE_ENV=production)
+```
+With `SEED_ALLOW_PRODUCTION=1`:
+```
+[server] SEED_ALLOW_PRODUCTION=1 — running startup investigator seed (idempotent)...
+[seed] Created investigator: investigator@muleguard.local (id=1, role=investigator)
+# or on second boot:
+[seed] Investigator already exists: investigator@muleguard.local (id=1, role=investigator)
+# with SEED_RESET_PASSWORD=1:
+[seed] Password/name/role updated for investigator@muleguard.local
 ```
 If you see `[db] schema.sql not found`, the DB was not initialized — run `psql "$DATABASE_URL" -f db/schema.sql` manually.
 
@@ -289,9 +327,10 @@ cd frontend && npm install && npm run dev  # http://localhost:5173 (proxy /api)
 **Render Web Service**
 1. New → Web Service → connect GitHub repo → Root Directory `backend` → Runtime Node → Build `npm install` → Start `npm start` → Health Check `/api/health` → Add env vars (see §3) → Deploy → note URL `https://muleguard-api.onrender.com`.
 
-**Initialize DB (once)**
-1. Local shell with prod `DATABASE_URL`: `psql "$DATABASE_URL" -f db/schema.sql && python ml/load_data.py && python ml/run_pipeline.py` OR via Render shell `psql $DATABASE_URL -f ...` if `data/synthetic/*.csv` uploaded.
-2. Seed: `SEED_ALLOW_PRODUCTION=1 DATABASE_URL=... npm run seed`.
+**Initialize DB (once — now auto on startup, manual still works)**
+1. **Schema:** On next Render deploy, `initDb()` auto-applies `db/schema.sql` (idempotent). Or manual: `psql "$DATABASE_URL" -f db/schema.sql` / `npm --prefix backend run db:init` / `python ml/load_data.py`.
+2. **Demo data (optional):** `python ml/generate_data.py && DATABASE_URL="..." python ml/load_data.py && DATABASE_URL="..." python ml/run_pipeline.py` then verify `psql ... -c "SELECT risk_level, COUNT(*) FROM risk_scores GROUP BY risk_level;"`.
+3. **Seed:** **Automatic** if Render env has `SEED_ALLOW_PRODUCTION=1` (+ optional `SEED_INVESTIGATOR_*`) — seeded on startup. Or manual: `SEED_ALLOW_PRODUCTION=1 DATABASE_URL=... npm --prefix backend run seed`. Idempotent; existing account never overwritten unless `SEED_RESET_PASSWORD=1`.
 
 **Vercel**
 1. New Project → Import GitHub → Root Directory `frontend` → Framework Vite → Build `npm run build` → Output `dist` → Env `VITE_API_URL=https://<render-api>/api` → Deploy.
