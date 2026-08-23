@@ -338,53 +338,65 @@ export default function GraphInvestigation() {
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-[1600px] mx-auto">
+      <div className="flex items-center gap-2 text-xs text-slate-500">
+        <Link to="/" className="hover:text-slate-700">Dashboard</Link>
+        <span className="text-slate-600">/</span>
+        <Link to="/accounts" className="hover:text-slate-700">Risk Queue</Link>
+        <span className="text-slate-600">/</span>
+        <Link to={`/accounts/${id}`} className="hover:text-slate-700">Investigation {id}</Link>
+        <span className="text-slate-600">/</span>
+        <span className="text-slate-700">Graph</span>
+      </div>
+
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-        <div className="space-y-1">
+      <div className="rounded-xl border border-slate-200 bg-white/75 backdrop-blur px-4 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight">Graph Investigation</h1>
-            <span className="text-[11px] tracking-widest uppercase px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-500">Investigation Console</span>
+            <div className="text-[11px] tracking-[0.14em] uppercase font-semibold text-slate-500">Investigation · Graph Intelligence</div>
+            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700">Network Analysis</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-slate-400">Investigated</span>
-            <span className="font-mono font-bold text-slate-100 bg-slate-900 border border-indigo-900/50 px-2 py-0.5 rounded flex items-center gap-1.5">
-              <span className="text-amber-400">⚠</span>{id}
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-lg font-bold tracking-tight text-slate-900">Graph Investigation</h1>
+            <span className="font-mono font-bold text-slate-900 bg-white border border-indigo-900/40 px-2.5 py-1 rounded-lg flex items-center gap-2 text-sm">
+              <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+              {id}
               {accountRisk?.risk?.risk_level && (
-                <span className={`ml-2 text-[10px] px-1.5 py-0.5 rounded font-bold tracking-widest border
-                  ${accountRisk.risk.risk_level==='CRITICAL' ? 'bg-red-950/50 border-red-900/50 text-red-400' :
-                    accountRisk.risk.risk_level==='HIGH' ? 'bg-orange-950/50 border-orange-900/50 text-orange-400' :
-                    accountRisk.risk.risk_level==='MEDIUM' ? 'bg-amber-950/50 border-amber-900/50 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
+                <span className={`ml-1 text-[10px] px-1.5 py-0.5 rounded font-bold tracking-widest border
+                  ${accountRisk.risk.risk_level==='CRITICAL' ? 'bg-red-50 border-red-200 text-red-700' :
+                    accountRisk.risk.risk_level==='HIGH' ? 'bg-orange-50 border-orange-200 text-orange-700' :
+                    accountRisk.risk.risk_level==='MEDIUM' ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-slate-100 border-slate-200 text-slate-700'}`}>
                   {accountRisk.risk.risk_level} · {accountRisk.risk.final_score?.toFixed(1)}
                 </span>
               )}
             </span>
-            <span className="text-xs text-slate-500">Direction = <span className="text-slate-300">money flow →</span></span>
+            <span className="text-xs text-slate-500 hidden sm:inline">Direction = <span className="text-slate-700 font-medium">money flow →</span> · edges = collapsed relationships</span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Link to={`/accounts/${id}`} className="text-sm px-3 py-1.5 rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 transition">← Account Detail</Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link to={`/accounts/${id}`} className="text-sm px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition">← Account Detail</Link>
+          <Link to="/accounts" className="hidden sm:inline-flex text-sm px-3 py-2 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Risk Queue</Link>
         </div>
       </div>
 
       {/* Controls bar */}
-      <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between p-3 rounded-xl border border-slate-800 bg-slate-900/60 backdrop-blur">
+      <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between p-3 rounded-xl border border-slate-200 bg-white/75 backdrop-blur shadow-card">
         <div className="flex flex-wrap items-center gap-2">
           {/* Mode toggle */}
-          <div className="flex rounded-lg overflow-hidden border border-slate-800">
+          <div className="flex rounded-lg overflow-hidden border border-slate-200">
             <button
               onClick={() => setMode("flow")}
-              className={`px-4 py-1.5 text-sm font-medium transition ${mode==="flow" ? "bg-indigo-600 text-white" : "bg-slate-950 text-slate-400 hover:text-slate-200"}`}
+              className={`px-4 py-1.5 text-sm font-medium transition ${mode==="flow" ? "bg-indigo-600 text-white" : "bg-white text-slate-500 hover:text-slate-800"}`}
             >
               MONEY FLOW
             </button>
             <button
               onClick={() => setMode("network")}
-              className={`px-4 py-1.5 text-sm font-medium transition ${mode==="network" ? "bg-slate-700 text-white" : "bg-slate-950 text-slate-400 hover:text-slate-200"}`}
+              className={`px-4 py-1.5 text-sm font-medium transition ${mode==="network" ? "bg-white text-white" : "bg-white text-slate-500 hover:text-slate-800"}`}
             >
               NETWORK
             </button>
           </div>
-          <div className="h-6 w-px bg-slate-800 mx-1 hidden sm:block" />
+          <div className="h-6 w-px bg-slate-100 mx-1 hidden sm:block" />
           {/* Depth */}
           <div className="flex items-center gap-1.5">
             <span className="text-xs tracking-widest uppercase text-slate-500 mr-1">Depth</span>
@@ -396,7 +408,7 @@ export default function GraphInvestigation() {
               <button
                 key={btn.val}
                 onClick={() => setDepth(btn.val)}
-                className={`px-3 py-1 text-xs font-medium rounded border transition ${depth===btn.val ? "bg-indigo-600 border-indigo-600 text-white" : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"}`}
+                className={`px-3 py-1 text-xs font-medium rounded border transition ${depth===btn.val ? "bg-indigo-600 border-indigo-600 text-white" : "bg-white border-slate-200 text-slate-500 hover:text-slate-800"}`}
               >
                 {btn.label}
               </button>
@@ -406,15 +418,15 @@ export default function GraphInvestigation() {
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {graph && (
-            <span className="text-slate-500 px-2 py-1 rounded bg-slate-950 border border-slate-800">
+            <span className="text-slate-500 px-2 py-1 rounded bg-white border border-slate-200">
               {graph.nodes.length} nodes · {graph.edges.length} edges
             </span>
           )}
           <div className="flex items-center gap-1.5 ml-1">
-            <button onClick={handleFit} className="px-2.5 py-1 rounded border border-slate-800 bg-slate-950 hover:bg-slate-800 text-slate-300 transition">FIT</button>
-            <button onClick={handleReset} className="px-2.5 py-1 rounded border border-slate-800 bg-slate-950 hover:bg-slate-800 text-slate-300 transition">RESET</button>
+            <button onClick={handleFit} className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition">FIT</button>
+            <button onClick={handleReset} className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition">RESET</button>
           </div>
-          <div className="hidden md:flex items-center gap-2 ml-2 pl-3 border-l border-slate-800">
+          <div className="hidden md:flex items-center gap-2 ml-2 pl-3 border-l border-slate-200">
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-500" /> LOW</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400" /> MED</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500" /> HIGH</span>
@@ -429,12 +441,12 @@ export default function GraphInvestigation() {
         {/* Graph area */}
         <div className="space-y-3 min-w-0">
           {loading ? (
-            <div className="h-[560px] rounded-xl border border-slate-800 bg-[#020617] flex items-center justify-center">
-              <div className="text-sm text-slate-400">Loading graph…</div>
+            <div className="h-[560px] rounded-xl border border-slate-200 bg-white/60 backdrop-blur flex items-center justify-center">
+              <div className="text-sm text-slate-500">Loading graph…</div>
             </div>
           ) : err ? (
-            <div className="h-[560px] rounded-xl border border-slate-800 bg-[#020617] flex items-center justify-center">
-              <div className="text-sm text-red-400 p-6 text-center">{err}</div>
+            <div className="h-[560px] rounded-xl border border-slate-200 bg-white/60 backdrop-blur flex items-center justify-center">
+              <div className="text-sm text-red-600 p-6 text-center">{err}</div>
             </div>
           ) : (
             <div className="relative">
@@ -450,14 +462,14 @@ export default function GraphInvestigation() {
               {/* subtle hint overlay when flow mode */}
               {mode === "flow" && graph && graph.edges.length > 0 && !trace?.found && (
                 <div className="absolute bottom-2 left-2 right-2 md:left-auto md:right-2 md:max-w-[360px] z-10 pointer-events-none">
-                  <div className="text-[11px] leading-relaxed text-slate-400 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 backdrop-blur">
-                    <span className="text-slate-200 font-medium">Money Flow</span> — left to right = chronological. Arrows show direction, labels show amount. Click an edge for details or <span className="text-indigo-300">Trace Money</span> to animate.
+                  <div className="text-[11px] leading-relaxed text-slate-500 bg-white/75 backdrop-blur/90 border border-slate-200 rounded-lg px-3 py-2 backdrop-blur">
+                    <span className="text-slate-800 font-medium">Money Flow</span> — left to right = chronological. Arrows show direction, labels show amount. Click an edge for details or <span className="text-indigo-700">Trace Money</span> to animate.
                   </div>
                 </div>
               )}
               {isAnimating && (
                 <div className="absolute top-2 right-2 z-10">
-                  <div className="text-xs px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-900/50 text-emerald-300 backdrop-blur flex items-center gap-1.5">
+                  <div className="text-xs px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 backdrop-blur flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Tracing {animStep + 1}/{trace?.transactions?.length}
                   </div>
                 </div>
@@ -465,7 +477,7 @@ export default function GraphInvestigation() {
             </div>
           )}
           {/* Legend below graph on mobile */}
-          <div className="xl:hidden flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <div className="xl:hidden flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <span className="w-2 h-2 rounded-full bg-slate-500" /> LOW
             <span className="w-2 h-2 rounded-full bg-amber-400" /> MEDIUM
             <span className="w-2 h-2 rounded-full bg-orange-500" /> HIGH
@@ -477,10 +489,10 @@ export default function GraphInvestigation() {
         {/* Right rail */}
         <div className="space-y-3 xl:sticky xl:top-4 self-start max-h-[calc(100vh-2rem)] xl:overflow-y-auto pr-1 scrollbar-thin">
           {/* TRACE MONEY */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+          <div className="rounded-xl border border-slate-200 bg-white/75 backdrop-blur overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
               <div className="text-sm font-semibold tracking-tight">Investigate Flow</div>
-              {trace?.found && <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-900/50 text-emerald-300">Path found</span>}
+              {trace?.found && <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700">Path found</span>}
             </div>
             <div className="p-4 space-y-3">
               <button
@@ -491,46 +503,46 @@ export default function GraphInvestigation() {
                 <span>▶</span> TRACE MONEY
               </button>
               <div className="text-[11px] text-slate-500 leading-relaxed">
-                {to ? <>Will trace <span className="font-mono text-slate-300">{from}</span> → <span className="font-mono text-slate-300">{to}</span> via directed money flow.</> : <>No destination selected — will auto-discover the chronological outgoing chain from <span className="font-mono text-slate-300">{id}</span>. Click a node to set destination.</>}
+                {to ? <>Will trace <span className="font-mono text-slate-700">{from}</span> → <span className="font-mono text-slate-700">{to}</span> via directed money flow.</> : <>No destination selected — will auto-discover the chronological outgoing chain from <span className="font-mono text-slate-700">{id}</span>. Click a node to set destination.</>}
               </div>
               <form onSubmit={onTrace} className="flex gap-2 items-end">
                 <div className="flex-1 min-w-0">
                   <label className="text-[11px] tracking-widest uppercase text-slate-500">From</label>
-                  <input value={from} onChange={e=>setFrom(e.target.value)} placeholder="M0021" className="block w-full mt-1 px-2 py-1.5 bg-slate-950 border border-slate-800 rounded text-xs font-mono focus:outline-none focus:border-indigo-600" />
+                  <input value={from} onChange={e=>setFrom(e.target.value)} placeholder="M0021" className="block w-full mt-1 px-2 py-1.5 bg-white border border-slate-200 rounded text-xs font-mono focus:outline-none focus:border-indigo-600" />
                 </div>
                 <div className="pb-1.5 text-slate-500 text-sm">→</div>
                 <div className="flex-1 min-w-0">
                   <label className="text-[11px] tracking-widest uppercase text-slate-500">To <span className="normal-case tracking-normal">(click node)</span></label>
-                  <input value={to} onChange={e=>setTo(e.target.value)} placeholder="C0139" className="block w-full mt-1 px-2 py-1.5 bg-slate-950 border border-slate-800 rounded text-xs font-mono focus:outline-none focus:border-indigo-600" />
+                  <input value={to} onChange={e=>setTo(e.target.value)} placeholder="C0139" className="block w-full mt-1 px-2 py-1.5 bg-white border border-slate-200 rounded text-xs font-mono focus:outline-none focus:border-indigo-600" />
                 </div>
               </form>
               <div className="flex gap-2">
                 <button
                   onClick={onTrace}
                   disabled={tracing || !from}
-                  className="flex-1 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 rounded text-xs font-medium border border-slate-700 transition"
+                  className="flex-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-50 disabled:opacity-40 text-slate-800 rounded text-xs font-medium border border-slate-200 transition"
                 >
                   {tracing ? "Tracing…" : to ? "Trace Path" : "Auto Trace"}
                 </button>
                 {trace && (
-                  <button onClick={() => { clearAnimation(); setTrace(null); setHighlightPath([]); setSelectedEdge(null); setSelectedEdgeId(null); }} className="px-3 py-1.5 border border-slate-800 bg-slate-950 hover:bg-slate-900 text-slate-400 rounded text-xs">Clear</button>
+                  <button onClick={() => { clearAnimation(); setTrace(null); setHighlightPath([]); setSelectedEdge(null); setSelectedEdgeId(null); }} className="px-3 py-1.5 border border-slate-200 bg-white hover:bg-white/75 backdrop-blur text-slate-500 rounded text-xs">Clear</button>
                 )}
               </div>
 
-              {tracing && <div className="text-xs text-slate-400">Tracing directed money-flow…</div>}
+              {tracing && <div className="text-xs text-slate-500">Tracing directed money-flow…</div>}
               {trace && trace.found && (
-                <div className="space-y-2 pt-2 border-t border-slate-800">
-                  <div className="text-xs font-medium text-emerald-300">
+                <div className="space-y-2 pt-2 border-t border-slate-200">
+                  <div className="text-xs font-medium text-emerald-700">
                     {trace.auto ? "Auto-discovered path" : "Path found"} — {trace.path.length} accounts · {trace.transactions.length} transactions
-                    {isAnimating && <span className="ml-2 text-[11px] text-emerald-400">animating…</span>}
+                    {isAnimating && <span className="ml-2 text-[11px] text-emerald-600">animating…</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {trace.path.map((p,i) => {
                       const isActive = highlightPath.includes(p.account_id);
                       return (
                         <span key={p.account_id} className="flex items-center gap-1.5">
-                          <Link to={`/accounts/${p.account_id}`} className={`px-2 py-1 rounded text-xs font-mono border transition ${isActive ? "bg-emerald-950 border-emerald-800 text-emerald-300" : p.account_id===id ? "bg-indigo-950 border-indigo-800 text-indigo-300" : "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"}`}>{p.account_id}</Link>
-                          {i < trace.path.length-1 && <span className={`text-xs ${isAnimating && animStep >= i ? "text-emerald-400" : "text-slate-600"}`}>→</span>}
+                          <Link to={`/accounts/${p.account_id}`} className={`px-2 py-1 rounded text-xs font-mono border transition ${isActive ? "bg-emerald-50 border-emerald-200 text-emerald-700" : p.account_id===id ? "bg-indigo-50 border-indigo-800 text-indigo-700" : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-50"}`}>{p.account_id}</Link>
+                          {i < trace.path.length-1 && <span className={`text-xs ${isAnimating && animStep >= i ? "text-emerald-600" : "text-slate-600"}`}>→</span>}
                         </span>
                       );
                     })}
@@ -540,7 +552,7 @@ export default function GraphInvestigation() {
                       {[...trace.transactions].sort((a,b)=> new Date(a.timestamp)-new Date(b.timestamp)).map((tx, idx) => {
                         const isActive = selectedTxIdx === idx || (isAnimating && animStep === idx);
                         return (
-                          <div key={tx.id || idx} onClick={() => handleTimelineClick({ edgeId: `${tx.from_account}->${tx.to_account}`, idx, raw: tx })} className={`text-xs flex gap-2 px-2 py-1 rounded cursor-pointer border transition ${isActive ? "bg-emerald-950/50 border-emerald-900/50 text-emerald-200" : "text-slate-300 border-transparent hover:bg-slate-800"}`}>
+                          <div key={tx.id || idx} onClick={() => handleTimelineClick({ edgeId: `${tx.from_account}->${tx.to_account}`, idx, raw: tx })} className={`text-xs flex gap-2 px-2 py-1 rounded cursor-pointer border transition ${isActive ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "text-slate-700 border-transparent hover:bg-slate-100"}`}>
                             <span className="font-mono">{tx.from_account} → {tx.to_account}</span>
                             <span className="ml-auto font-medium">{fmtCurrency(tx.amount ?? tx.total_amount)}</span>
                             <span className="text-slate-500 hidden sm:inline">{new Date(tx.timestamp).toLocaleTimeString()}</span>
@@ -552,9 +564,9 @@ export default function GraphInvestigation() {
                 </div>
               )}
               {trace && !trace.found && !tracing && (
-                <div className="text-xs px-2.5 py-2 rounded bg-amber-950/30 border border-amber-900/30 text-amber-300">
+                <div className="text-xs px-2.5 py-2 rounded bg-amber-50 border border-amber-200 text-amber-700">
                   {trace.autoEmpty ? "No outgoing money-flow found from this account at current depth. Try increasing depth." : "No directed money-flow path found within depth. Try different destination or increase depth."}
-                  {trace.error && <div className="mt-1 text-red-400">{trace.error}</div>}
+                  {trace.error && <div className="mt-1 text-red-600">{trace.error}</div>}
                 </div>
               )}
             </div>
@@ -562,45 +574,45 @@ export default function GraphInvestigation() {
 
           {/* MONEY FLOW SUMMARY */}
           {summary && (
-            <div className="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-800 text-xs tracking-widest uppercase font-semibold text-slate-400">Money Flow Summary</div>
+            <div className="rounded-xl border border-slate-200 bg-white/75 backdrop-blur overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-200 text-xs tracking-widest uppercase font-semibold text-slate-500">Money Flow Summary</div>
               <div className="p-4">
                 {trace?.found ? (
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-3">
+                    <div className="rounded-lg bg-white border border-slate-200 p-3">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Initial Transfer</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{summary.initial != null ? fmtCurrency(summary.initial) : "-"}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{summary.initial != null ? fmtCurrency(summary.initial) : "-"}</div>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-3">
+                    <div className="rounded-lg bg-white border border-slate-200 p-3">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Final Amount</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{summary.final != null ? fmtCurrency(summary.final) : "-"}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{summary.final != null ? fmtCurrency(summary.final) : "-"}</div>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-3">
+                    <div className="rounded-lg bg-white border border-slate-200 p-3">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Accounts Traced</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{summary.accounts}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{summary.accounts}</div>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-3">
+                    <div className="rounded-lg bg-white border border-slate-200 p-3">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Transactions</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{summary.transactions}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{summary.transactions}</div>
                     </div>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-3">
+                    <div className="rounded-lg bg-white border border-slate-200 p-3">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Direct Counterparties</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{summary.directCount ?? "-"}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{summary.directCount ?? "-"}</div>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-3">
+                    <div className="rounded-lg bg-white border border-slate-200 p-3">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Total Outflow (1-hop)</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{summary.totalOut != null ? fmtCurrency(summary.totalOut) : "-"}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{summary.totalOut != null ? fmtCurrency(summary.totalOut) : "-"}</div>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-3">
+                    <div className="rounded-lg bg-white border border-slate-200 p-3">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Accounts in View</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{summary.accounts}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{summary.accounts}</div>
                     </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-3">
+                    <div className="rounded-lg bg-white border border-slate-200 p-3">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Relationships</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{summary.transactions}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{summary.transactions}</div>
                     </div>
                   </div>
                 )}
@@ -612,9 +624,9 @@ export default function GraphInvestigation() {
           )}
 
           {/* TRANSACTION TIMELINE */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
-              <span className="text-xs tracking-widest uppercase font-semibold text-slate-400">Transaction Timeline</span>
+          <div className="rounded-xl border border-slate-200 bg-white/75 backdrop-blur overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+              <span className="text-xs tracking-widest uppercase font-semibold text-slate-500">Transaction Timeline</span>
               <span className="text-[11px] text-slate-500">{timelineItems.length} {trace?.found ? "steps" : "edges"}</span>
             </div>
             <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-800/50">
@@ -629,82 +641,82 @@ export default function GraphInvestigation() {
                   <button
                     key={item.key}
                     onClick={() => handleTimelineClick(item)}
-                    className={`w-full text-left px-4 py-2.5 flex flex-col gap-1 hover:bg-slate-800/50 transition border-l-2 ${isSelected || isAnimActive ? "bg-emerald-950/20 border-emerald-600" : isRootEdge ? "border-indigo-900/0 hover:border-slate-700" : "border-transparent"}`}
+                    className={`w-full text-left px-4 py-2.5 flex flex-col gap-1 hover:bg-slate-100/50 transition border-l-2 ${isSelected || isAnimActive ? "bg-emerald-950/20 border-emerald-600" : isRootEdge ? "border-indigo-900/0 hover:border-slate-200" : "border-transparent"}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-mono text-slate-300 flex items-center gap-1.5">
-                        <span className={`${isRootEdge ? "text-indigo-300" : "text-slate-400"}`}>{item.from}</span>
+                      <span className="text-xs font-mono text-slate-700 flex items-center gap-1.5">
+                        <span className={`${isRootEdge ? "text-indigo-700" : "text-slate-500"}`}>{item.from}</span>
                         <span className="text-slate-600">→</span>
-                        <span className="text-slate-300">{item.to}</span>
-                        {item.count > 1 && <span className="text-[10px] ml-1 px-1 py-0 rounded bg-slate-800 border border-slate-700 text-slate-400">{item.count} tx</span>}
+                        <span className="text-slate-700">{item.to}</span>
+                        {item.count > 1 && <span className="text-[10px] ml-1 px-1 py-0 rounded bg-slate-100 border border-slate-200 text-slate-500">{item.count} tx</span>}
                       </span>
-                      <span className={`text-xs font-semibold ${isSelected ? "text-emerald-300" : "text-slate-100"}`}>{fmtCurrency(item.amount)}</span>
+                      <span className={`text-xs font-semibold ${isSelected ? "text-emerald-700" : "text-slate-900"}`}>{fmtCurrency(item.amount)}</span>
                     </div>
                     <div className="text-[11px] text-slate-500 flex items-center justify-between">
                       <span>{item.timestamp ? new Date(item.timestamp).toLocaleString() : "-"}</span>
-                      {isRootEdge && <span className="text-[10px] px-1 py-0 rounded bg-indigo-950 border border-indigo-900/50 text-indigo-300">direct</span>}
+                      {isRootEdge && <span className="text-[10px] px-1 py-0 rounded bg-indigo-50 border border-indigo-900/50 text-indigo-700">direct</span>}
                     </div>
                   </button>
                 );
               })}
             </div>
-            <div className="px-3 py-2 bg-slate-950 border-t border-slate-800 text-[11px] text-slate-500">
+            <div className="px-3 py-2 bg-white border-t border-slate-200 text-[11px] text-slate-500">
               Click a transaction to highlight its edge · Click an edge to highlight timeline
             </div>
           </div>
 
           {/* TRANSACTION DETAILS */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-800 text-xs tracking-widest uppercase font-semibold text-slate-400">Transaction Details</div>
+          <div className="rounded-xl border border-slate-200 bg-white/75 backdrop-blur overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-slate-200 text-xs tracking-widest uppercase font-semibold text-slate-500">Transaction Details</div>
             <div className="p-4">
               {!selectedEdge ? (
                 <div className="text-xs text-slate-500 leading-relaxed">Click an edge in the graph or a row in the timeline to see transaction details. Direction, amount and timestamp are shown from actual data.</div>
               ) : (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-sm font-mono">
-                    <span className="px-2 py-1 rounded bg-slate-950 border border-slate-800 text-slate-200">{selectedEdge.source || selectedEdge.from_account}</span>
+                    <span className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-800">{selectedEdge.source || selectedEdge.from_account}</span>
                     <span className="text-slate-500">→</span>
-                    <span className="px-2 py-1 rounded bg-slate-950 border border-slate-800 text-slate-200">{selectedEdge.target || selectedEdge.to_account}</span>
+                    <span className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-800">{selectedEdge.target || selectedEdge.to_account}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     {selectedEdge.id && (
-                      <div className="rounded bg-slate-950 border border-slate-800 p-2.5">
+                      <div className="rounded bg-white border border-slate-200 p-2.5">
                         <div className="text-[11px] tracking-widest uppercase text-slate-500">Transaction ID</div>
-                        <div className="font-mono text-slate-200 mt-1 break-all">{selectedEdge.id}</div>
+                        <div className="font-mono text-slate-800 mt-1 break-all">{selectedEdge.id}</div>
                       </div>
                     )}
-                    <div className="rounded bg-slate-950 border border-slate-800 p-2.5">
+                    <div className="rounded bg-white border border-slate-200 p-2.5">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">Amount</div>
-                      <div className="text-sm font-semibold text-slate-100 mt-1">{fmtCurrency(selectedEdge.total_amount ?? selectedEdge.amount)}</div>
+                      <div className="text-sm font-semibold text-slate-900 mt-1">{fmtCurrency(selectedEdge.total_amount ?? selectedEdge.amount)}</div>
                       {selectedEdge.transaction_count > 1 && <div className="text-[11px] text-slate-500">{selectedEdge.transaction_count} transactions aggregated</div>}
                     </div>
-                    <div className="rounded bg-slate-950 border border-slate-800 p-2.5">
+                    <div className="rounded bg-white border border-slate-200 p-2.5">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">From</div>
-                      <div className="font-mono text-slate-200 mt-1">{selectedEdge.source || selectedEdge.from_account}</div>
+                      <div className="font-mono text-slate-800 mt-1">{selectedEdge.source || selectedEdge.from_account}</div>
                     </div>
-                    <div className="rounded bg-slate-950 border border-slate-800 p-2.5">
+                    <div className="rounded bg-white border border-slate-200 p-2.5">
                       <div className="text-[11px] tracking-widest uppercase text-slate-500">To</div>
-                      <div className="font-mono text-slate-200 mt-1">{selectedEdge.target || selectedEdge.to_account}</div>
+                      <div className="font-mono text-slate-800 mt-1">{selectedEdge.target || selectedEdge.to_account}</div>
                     </div>
                     {(selectedEdge.first_seen || selectedEdge.timestamp) && (
-                      <div className="rounded bg-slate-950 border border-slate-800 p-2.5 col-span-2">
+                      <div className="rounded bg-white border border-slate-200 p-2.5 col-span-2">
                         <div className="text-[11px] tracking-widest uppercase text-slate-500">{selectedEdge.transaction_count > 1 ? "First Seen" : "Timestamp"}</div>
-                        <div className="text-xs text-slate-200 mt-1">{new Date(selectedEdge.first_seen || selectedEdge.timestamp).toLocaleString()}</div>
+                        <div className="text-xs text-slate-800 mt-1">{new Date(selectedEdge.first_seen || selectedEdge.timestamp).toLocaleString()}</div>
                         {selectedEdge.last_seen && selectedEdge.first_seen !== selectedEdge.last_seen && (
                           <div className="text-[11px] text-slate-500 mt-1">Last: {new Date(selectedEdge.last_seen).toLocaleString()}</div>
                         )}
                       </div>
                     )}
                     {selectedEdge.type && (
-                      <div className="rounded bg-slate-950 border border-slate-800 p-2.5 col-span-2">
+                      <div className="rounded bg-white border border-slate-200 p-2.5 col-span-2">
                         <div className="text-[11px] tracking-widest uppercase text-slate-500">Type</div>
-                        <div className="text-xs text-slate-200 mt-1">{selectedEdge.type}</div>
+                        <div className="text-xs text-slate-800 mt-1">{selectedEdge.type}</div>
                       </div>
                     )}
                     {!selectedEdge.id && !selectedEdge.type && selectedEdge.transaction_count && (
-                      <div className="rounded bg-slate-950 border border-slate-800 p-2.5 col-span-2">
+                      <div className="rounded bg-white border border-slate-200 p-2.5 col-span-2">
                         <div className="text-[11px] tracking-widest uppercase text-slate-500">Aggregated Relationship</div>
-                        <div className="text-xs text-slate-300 mt-1">{selectedEdge.transaction_count} transaction{selectedEdge.transaction_count>1?"s":""} totaling {fmtCurrency(selectedEdge.total_amount)} between these accounts in current view.</div>
+                        <div className="text-xs text-slate-700 mt-1">{selectedEdge.transaction_count} transaction{selectedEdge.transaction_count>1?"s":""} totaling {fmtCurrency(selectedEdge.total_amount)} between these accounts in current view.</div>
                       </div>
                     )}
                   </div>
@@ -717,14 +729,14 @@ export default function GraphInvestigation() {
           </div>
 
           {/* Help / workflow hint */}
-          <div className="rounded-xl border border-slate-800 bg-[#020617] p-4">
-            <div className="text-xs font-semibold text-slate-300 mb-2">Investigation Workflow</div>
+          <div className="rounded-xl border border-slate-200 bg-white/60 backdrop-blur p-4">
+            <div className="text-xs font-semibold text-slate-700 mb-2">Investigation Workflow</div>
             <div className="text-[11px] leading-relaxed text-slate-500 space-y-1">
-              <div className="flex gap-2"><span className="text-slate-400">1.</span> Suspicious account → risk score → why flagged</div>
-              <div className="flex gap-2"><span className="text-slate-400">2.</span> <span className="text-indigo-300">Money Flow</span> shows direction & amount</div>
-              <div className="flex gap-2"><span className="text-slate-400">3.</span> <span className="text-emerald-300">Trace Money</span> animates A → B → C → D</div>
-              <div className="flex gap-2"><span className="text-slate-400">4.</span> Timeline ↔ graph stay synchronized</div>
-              <div className="flex gap-2"><span className="text-slate-400">5.</span> Expand to <span className="text-slate-300">Network</span> for clusters & counterparties</div>
+              <div className="flex gap-2"><span className="text-slate-500">1.</span> Suspicious account → risk score → why flagged</div>
+              <div className="flex gap-2"><span className="text-slate-500">2.</span> <span className="text-indigo-700">Money Flow</span> shows direction & amount</div>
+              <div className="flex gap-2"><span className="text-slate-500">3.</span> <span className="text-emerald-700">Trace Money</span> animates A → B → C → D</div>
+              <div className="flex gap-2"><span className="text-slate-500">4.</span> Timeline ↔ graph stay synchronized</div>
+              <div className="flex gap-2"><span className="text-slate-500">5.</span> Expand to <span className="text-slate-700">Network</span> for clusters & counterparties</div>
             </div>
           </div>
         </div>

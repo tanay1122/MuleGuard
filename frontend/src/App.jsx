@@ -11,11 +11,23 @@ import { AuthProvider } from "./context/AuthContext.jsx";
 const GraphInvestigation = lazy(() => import("./pages/GraphInvestigation.jsx"));
 
 function NotFound() {
-  return <div className="p-6 text-center"><h1 className="text-lg font-semibold">404 — Not found</h1><p className="text-sm text-slate-400">The requested page does not exist.</p></div>;
+  return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center">
+      <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 mb-3 shadow-glass">404</div>
+      <h1 className="text-lg font-bold tracking-tight text-slate-900">Page not found</h1>
+      <p className="text-sm text-slate-500 mt-1">The requested investigation view does not exist.</p>
+      <a href="/" className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">Return to Dashboard</a>
+    </div>
+  );
 }
 
 function Loading() {
-  return <div className="p-6 text-sm text-slate-400">Loading…</div>;
+  return (
+    <div className="p-8 flex flex-col items-center justify-center gap-3">
+      <div className="w-6 h-6 border-2 border-slate-200 border-t-indigo-500 rounded-full animate-spin" />
+      <div className="text-sm text-slate-500">Loading investigation console…</div>
+    </div>
+  );
 }
 
 function ProtectedLayout({ children }) {
