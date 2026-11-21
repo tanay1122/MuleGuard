@@ -1,4 +1,17 @@
-const BASE = import.meta.env.VITE_API_URL || "/api";
+function resolveBase() {
+  const raw = (import.meta.env.VITE_API_URL || "").trim();
+  if (!raw) return "/api";
+  // Remove trailing slashes for consistent joining
+  const noSlash = raw.replace(/\/+$/, "");
+  // If absolute URL (http/https) and missing /api suffix, append it.
+  // This makes Vercel env resilient to https://host vs https://host/api misconfiguration.
+  // Keeps "/api" and "http://localhost:4000/api" unchanged.
+  if (/^https?:\/\//i.test(noSlash) && !/\/api$/i.test(noSlash)) {
+    return `${noSlash}/api`;
+  }
+  return noSlash;
+}
+const BASE = resolveBase();
 const TOKEN_KEY = "muleguard_token";
 
 function getToken() {

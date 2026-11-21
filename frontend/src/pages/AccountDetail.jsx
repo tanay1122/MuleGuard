@@ -44,7 +44,7 @@ export default function AccountDetail() {
         setConnected(c.data.connected);
       } catch (e) {
         if (cancelled) return;
-        const msg = e.status === 404 ? e.message : e.message === "Failed to fetch" ? "Unable to connect to MuleGuard API. Is the backend running on http://localhost:4000?" : e.message;
+        const msg = e.status === 404 ? e.message : e.message === "Failed to fetch" ? "Unable to connect to MuleGuard API. Please check your connection and try again." : e.message;
         setErr(msg);
       } finally {
         if (!cancelled) setLoading(false);

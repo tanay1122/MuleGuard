@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "seed": "node src/seedInvestigator.js"
+    "seed": "node src/seedInvestigator.js",
+    "db:init": "node -e \"import('./src/db.js').then(m=>m.initDb().then(r=>console.log(r)).catch(e=>{console.error(e);process.exit(1)}))\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
