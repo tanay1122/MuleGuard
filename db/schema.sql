@@ -71,6 +71,13 @@ CREATE TABLE IF NOT EXISTS investigators (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Self-heal older/partial investigators tables (CREATE TABLE IF NOT EXISTS does not add missing columns).
+-- Without these, login fails with 500 (e.g. column "name" / "updated_at" does not exist).
+ALTER TABLE investigators ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'Investigator';
+ALTER TABLE investigators ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'investigator';
+ALTER TABLE investigators ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE investigators ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 -- Unique lower-cased email for case-insensitive login, kept as separate index to remain idempotent
 CREATE UNIQUE INDEX IF NOT EXISTS idx_investigators_email_unique ON investigators (LOWER(email));
 

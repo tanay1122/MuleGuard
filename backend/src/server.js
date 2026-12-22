@@ -4,6 +4,12 @@ import { pool, initDb } from "./db.js";
 
 const HOST = process.env.HOST || "0.0.0.0";
 
+// Fail loudly in logs on missing auth configuration instead of only returning a
+// masked 500 later when someone tries to log in.
+if (!config.jwtSecret || config.jwtSecret.length < 32) {
+  console.error("[config] JWT_SECRET is missing or shorter than 32 characters. Login will fail with 503 until it is set in the server environment.");
+}
+
 // Safe startup DB initialization — makes empty Render Postgres usable without manual psql.
 // Idempotent: CREATE TABLE IF NOT EXISTS, never drops data.
 // Errors are surfaced but do not silently prevent startup; health check will still respond.

@@ -99,16 +99,26 @@ export async function seedInvestigator(overrides = {}) {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       CREATE UNIQUE INDEX IF NOT EXISTS idx_investigators_email_unique ON investigators (LOWER(email));
+      ALTER TABLE investigators ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'Investigator';
+      ALTER TABLE investigators ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
     `);
 
-    const existing = await pool.query("SELECT id, email, role FROM investigators WHERE LOWER(email)=LOWER($1)", [email]);
+    const existing = await pool.query("SELECT id, email, role, password_hash FROM investigators WHERE LOWER(email)=LOWER($1)", [email]);
     if (existing.rows.length > 0) {
       console.log(`[seed] Investigator already exists: ${email} (id=${existing.rows[0].id}, role=${existing.rows[0].role})`);
-      // Optionally update password if SEED_RESET_PASSWORD=1
-      if (resetPassword) {
+      // Repair legacy plaintext/invalid password hashes for this seeded account:
+      // such a hash can never authenticate via bcrypt, so replacing it with the
+      // configured seed password hash restores access without touching other users.
+      const existingHash = existing.rows[0].password_hash || "";
+      const hasValidBcryptHash = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(existingHash);
+      if (resetPassword || !hasValidBcryptHash) {
         const hash = await bcrypt.hash(password, cfg.bcryptRounds);
         await pool.query("UPDATE investigators SET password_hash=$1, name=$2, role=$3, updated_at=NOW() WHERE LOWER(email)=LOWER($4)", [hash, name, role, email]);
-        console.log(`[seed] Password/name/role updated for ${email}`);
+        console.log(
+          resetPassword
+            ? `[seed] Password/name/role updated for ${email}`
+            : `[seed] Repaired invalid legacy password hash for ${email} using the seed password`
+        );
         await pool.end();
         return { exists: true, updated: true, email, id: existing.rows[0].id, role };
       } else {

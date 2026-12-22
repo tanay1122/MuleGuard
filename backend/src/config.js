@@ -37,12 +37,14 @@ export const config = {
 
 export function requireJwtSecret() {
   if (!config.jwtSecret || config.jwtSecret.length < 32) {
-    throw Object.assign(
-      new Error(
-        "JWT_SECRET is missing or too short. Set a strong JWT_SECRET (>=32 chars) in .env. See .env.example."
-      ),
-      { status: 500 }
+    const err = new Error(
+      "Authentication is misconfigured on the server: JWT_SECRET is missing or shorter than 32 characters. Set JWT_SECRET in the server environment and restart."
     );
+    // 503 so errorHandler surfaces this actionable (non-sensitive) configuration
+    // error instead of masking it behind the generic "Internal server error".
+    err.status = 503;
+    err.code = "JWT_SECRET_INVALID";
+    throw err;
   }
   return config.jwtSecret;
 }
